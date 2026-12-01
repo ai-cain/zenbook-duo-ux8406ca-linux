@@ -12,6 +12,7 @@ keyboard_dock=0
 fn_mode=0
 rotation=0
 battery_limit=0
+noise_cancel=0
 privilege_helper="${UX8406CA_PRIVILEGE_HELPER:-sudo}"
 
 as_root() {
@@ -20,7 +21,7 @@ as_root() {
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--rotation] [--battery-limit] [--all] [--list]
+Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--rotation] [--battery-limit] [--noise-cancel] [--all] [--list]
 
   --layout      Install the tested vertical monitor layout
   --brightness  Install independent Omarchy brightness selection
@@ -30,6 +31,8 @@ Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--r
   --rotation    Rotate and arrange both panels from the accelerometer
   --battery-limit
                 Keep the battery charge limit (default 80%) across reboots
+  --noise-cancel
+                Add an RNNoise noise-cancelling microphone and make it default
   --all         Install all workarounds
   --list        Show available workarounds
 EOF
@@ -43,7 +46,8 @@ while (( $# > 0 )); do
     --fn-mode) fn_mode=1 ;;
     --rotation) rotation=1 ;;
     --battery-limit) battery_limit=1 ;;
-    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1; rotation=1; battery_limit=1 ;;
+    --noise-cancel) noise_cancel=1 ;;
+    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1; rotation=1; battery_limit=1; noise_cancel=1 ;;
     --list) usage; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
@@ -51,7 +55,7 @@ while (( $# > 0 )); do
   shift
 done
 
-if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode && ! rotation && ! battery_limit )); then
+if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode && ! rotation && ! battery_limit && ! noise_cancel )); then
   usage
   exit 2
 fi
@@ -257,6 +261,21 @@ if (( battery_limit )); then
   [[ -r /etc/ux8406ca-battery-limit ]] || "$HOME/.local/bin/ux8406ca-battery-limit" 80
   as_root udevadm trigger --subsystem-match=power_supply --sysname-match=BAT0 --action=add
   "$HOME/.local/bin/ux8406ca-battery-limit" status
+fi
+
+if (( noise_cancel )); then
+  [[ -f /usr/lib/ladspa/librnnoise_ladspa.so ]] || {
+    printf 'Missing dependency: noise-suppression-for-voice (pacman -S noise-suppression-for-voice)\n' >&2
+    exit 1
+  }
+  install_managed_file noise-cancel "$repo_dir/configs/pipewire/99-noise-cancel-mic.conf" \
+    "$HOME/.config/pipewire/pipewire.conf.d/99-noise-cancel-mic.conf" 99-noise-cancel-mic.conf
+  systemctl --user restart pipewire pipewire-pulse wireplumber
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    pactl list short sources 2>/dev/null | grep -q rnnoise_source && break
+    sleep 0.5
+  done
+  pactl set-default-source rnnoise_source && printf 'Default microphone: Noise Cancelling Mic\n'
 fi
 
 printf 'Done. Apply and validate with: hyprctl reload && hyprctl configerrors\n'
