@@ -19,7 +19,8 @@ Config: `configs/pipewire/99-noise-cancel-mic.conf`, installed to
 `~/.config/pipewire/pipewire.conf.d/`. Raise `VAD Threshold (%)` to cut more
 background noise, lower it if quiet speech is clipped.
 
-To use the raw microphone, select the other input in the audio panel.
+`Super + Alt + N` switches between the filtered and the raw microphone and
+shows the state in the OSD (`ux8406ca-noise-cancel on|off|toggle|status`).
 
 Note: installing and uninstalling restart PipeWire. Apps that were already
 playing audio, such as a browser tab, lose their stream and must be reloaded.

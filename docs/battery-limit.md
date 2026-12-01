@@ -21,7 +21,12 @@ limit whenever `BAT0` appears, and the `ux8406ca-battery-limit` command:
 ux8406ca-battery-limit status
 ux8406ca-battery-limit 100   # before a trip, charge to full
 ux8406ca-battery-limit 80    # back to protection
+ux8406ca-battery-limit toggle
 ```
+
+`Super + Alt + B` switches between 80% and 100% and shows the limit in the
+OSD. From a shortcut there is no terminal for a password, so it uses
+passwordless `sudo` when allowed and `pkexec` otherwise.
 
 Changing the limit needs `sudo`: it writes `/etc/ux8406ca-battery-limit` and the
 sysfs threshold.

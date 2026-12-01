@@ -113,6 +113,7 @@ Inspect the scripts before running them. Only `--fn-mode` and `--battery-limit` 
 ./install.sh --fn-mode
 ./install.sh --battery-limit
 ./install.sh --noise-cancel
+./install.sh --adaptive-lock
 # or everything
 ./install.sh --all
 ```
@@ -146,6 +147,7 @@ hyprctl configerrors
 - [Detachable-keyboard backlight](docs/keyboard-backlight.md)
 - [Battery charge limit](docs/battery-limit.md)
 - [Noise-cancelling microphone](docs/noise-cancel.md)
+- [Adaptive Lock](docs/adaptive-lock.md)
 - [Troubleshooting and rollback](docs/troubleshooting.md)
 - [Intel VMD NVMe boot stalls](docs/login-startup-timing.md)
 - [Installer design](install/README.md)

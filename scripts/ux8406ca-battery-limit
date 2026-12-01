@@ -7,10 +7,34 @@ set -euo pipefail
 readonly battery="${UX8406CA_BATTERY:-/sys/class/power_supply/BAT0}"
 readonly threshold="$battery/charge_control_end_threshold"
 readonly saved="${UX8406CA_BATTERY_LIMIT_FILE:-/etc/ux8406ca-battery-limit}"
-readonly privilege_helper="${UX8406CA_PRIVILEGE_HELPER:-sudo}"
+if [[ -n "${UX8406CA_PRIVILEGE_HELPER:-}" ]]; then
+  privilege=("$UX8406CA_PRIVILEGE_HELPER")
+elif sudo -n true 2>/dev/null; then
+  privilege=(sudo -n)
+elif [[ -t 0 ]]; then
+  privilege=(sudo)
+else
+  # Launched from a keybinding: no terminal for a sudo password prompt.
+  privilege=(pkexec)
+fi
+
+osd() {
+  if command -v omarchy-osd >/dev/null 2>&1; then
+    omarchy-osd -i $'\U000F0079' -m "$1" >/dev/null 2>&1 || true
+  elif command -v notify-send >/dev/null 2>&1; then
+    notify-send -t 1500 "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+set_limit() {
+  printf '%s\n' "$1" | "${privilege[@]}" tee "$saved" >/dev/null
+  printf '%s\n' "$1" | "${privilege[@]}" tee "$threshold" >/dev/null
+  printf 'limit=%s%%\n' "$(<"$threshold")"
+  osd "Battery limit: $(<"$threshold")%"
+}
 
 usage() {
-  printf 'Usage: %s 60|80|100|status\n' "${0##*/}" >&2
+  printf 'Usage: %s 60|80|100|toggle|status\n' "${0##*/}" >&2
   exit 2
 }
 
@@ -20,11 +44,9 @@ usage() {
 }
 
 case "${1:-status}" in
-  60|80|100)
-    printf '%s\n' "$1" | "$privilege_helper" tee "$saved" >/dev/null
-    printf '%s\n' "$1" | "$privilege_helper" tee "$threshold" >/dev/null
-    printf 'limit=%s%%\n' "$(<"$threshold")"
-    ;;
+  60|80|100) set_limit "$1" ;;
+  # Keyboard shortcut: protected 80% <-> full 100% (e.g. before a trip).
+  toggle) if [[ "$(<"$threshold")" == 100 ]]; then set_limit 80; else set_limit 100; fi ;;
   status)
     printf 'limit=%s%%\n' "$(<"$threshold")"
     if [[ -r "$saved" ]]; then

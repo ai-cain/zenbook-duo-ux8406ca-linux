@@ -13,6 +13,7 @@ fn_mode=0
 rotation=0
 battery_limit=0
 noise_cancel=0
+adaptive_lock=0
 privilege_helper="${UX8406CA_PRIVILEGE_HELPER:-sudo}"
 
 as_root() {
@@ -21,7 +22,7 @@ as_root() {
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--rotation] [--battery-limit] [--noise-cancel] [--all] [--list]
+Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--rotation] [--battery-limit] [--noise-cancel] [--adaptive-lock] [--all] [--list]
 
   --layout      Install the tested vertical monitor layout
   --brightness  Install independent Omarchy brightness selection
@@ -33,6 +34,8 @@ Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--r
                 Keep the battery charge limit (default 80%) across reboots
   --noise-cancel
                 Add an RNNoise noise-cancelling microphone and make it default
+  --adaptive-lock
+                Lock when the camera sees nobody after 30 s idle (Super+Alt+A)
   --all         Install all workarounds
   --list        Show available workarounds
 EOF
@@ -47,7 +50,8 @@ while (( $# > 0 )); do
     --rotation) rotation=1 ;;
     --battery-limit) battery_limit=1 ;;
     --noise-cancel) noise_cancel=1 ;;
-    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1; rotation=1; battery_limit=1; noise_cancel=1 ;;
+    --adaptive-lock) adaptive_lock=1 ;;
+    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1; rotation=1; battery_limit=1; noise_cancel=1; adaptive_lock=1 ;;
     --list) usage; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
@@ -55,7 +59,7 @@ while (( $# > 0 )); do
   shift
 done
 
-if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode && ! rotation && ! battery_limit && ! noise_cancel )); then
+if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode && ! rotation && ! battery_limit && ! noise_cancel && ! adaptive_lock )); then
   usage
   exit 2
 fi
@@ -146,8 +150,8 @@ ensure_keyboard_dock_autostart() {
 
 ensure_marked_autostart() {
   local component="$1" marker="$2" snippet="$3"
-  local destination="$HOME/.config/hypr/autostart.lua"
-  local backup="$backup_dir/autostart.lua"
+  local destination="${4:-$HOME/.config/hypr/autostart.lua}"
+  local backup="$backup_dir/$(basename -- "$destination")"
 
   [[ -f "$destination" ]] || { printf 'Missing Hyprland autostart config: %s\n' "$destination" >&2; exit 1; }
   if rg -q "^-- BEGIN ux8406ca-linux ${marker}$" "$destination"; then
@@ -258,6 +262,8 @@ if (( battery_limit )); then
     as_root install -Dm0644 "$repo_dir/configs/udev/71-ux8406ca-battery-limit.rules" "$destination"
     as_root udevadm control --reload
   fi
+  ensure_marked_autostart battery-limit battery-limit-binding \
+    "$repo_dir/configs/omarchy/battery-limit-binding.lua" "$HOME/.config/hypr/bindings.lua"
   [[ -r /etc/ux8406ca-battery-limit ]] || "$HOME/.local/bin/ux8406ca-battery-limit" 80
   as_root udevadm trigger --subsystem-match=power_supply --sysname-match=BAT0 --action=add
   "$HOME/.local/bin/ux8406ca-battery-limit" status
@@ -270,12 +276,37 @@ if (( noise_cancel )); then
   }
   install_managed_file noise-cancel "$repo_dir/configs/pipewire/99-noise-cancel-mic.conf" \
     "$HOME/.config/pipewire/pipewire.conf.d/99-noise-cancel-mic.conf" 99-noise-cancel-mic.conf
-  systemctl --user restart pipewire pipewire-pulse wireplumber
+  # Restarting PipeWire drops streams of apps already playing audio, so only
+  # do it when the filtered source does not exist yet.
+  pactl list short sources 2>/dev/null | grep -q rnnoise_source ||
+    systemctl --user restart pipewire pipewire-pulse wireplumber
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     pactl list short sources 2>/dev/null | grep -q rnnoise_source && break
     sleep 0.5
   done
+  install_managed_file noise-cancel "$repo_dir/scripts/ux8406ca-noise-cancel" \
+    "$HOME/.local/bin/ux8406ca-noise-cancel" ux8406ca-noise-cancel
+  chmod 0755 "$HOME/.local/bin/ux8406ca-noise-cancel"
+  ensure_marked_autostart noise-cancel noise-cancel-binding \
+    "$repo_dir/configs/omarchy/noise-cancel-binding.lua" "$HOME/.config/hypr/bindings.lua"
   pactl set-default-source rnnoise_source && printf 'Default microphone: Noise Cancelling Mic\n'
+fi
+
+if (( adaptive_lock )); then
+  command -v swayidle >/dev/null || { printf 'Missing dependency: swayidle (pacman -S swayidle)\n' >&2; exit 1; }
+  /usr/bin/python3 -c 'import cv2' 2>/dev/null || {
+    printf 'Missing dependency: python-opencv (pacman -S python-opencv)\n' >&2
+    exit 1
+  }
+  install_managed_file adaptive-lock "$repo_dir/scripts/ux8406ca-adaptive-lock" \
+    "$HOME/.local/bin/ux8406ca-adaptive-lock" ux8406ca-adaptive-lock
+  chmod 0755 "$HOME/.local/bin/ux8406ca-adaptive-lock"
+  ensure_marked_autostart adaptive-lock adaptive-lock "$repo_dir/configs/omarchy/adaptive-lock-autostart.lua"
+  ensure_marked_autostart adaptive-lock adaptive-lock-binding \
+    "$repo_dir/configs/omarchy/adaptive-lock-binding.lua" "$HOME/.config/hypr/bindings.lua"
+  pgrep -f 'ux8406ca-adaptive-lock --watch' >/dev/null ||
+    setsid -f "$HOME/.local/bin/ux8406ca-adaptive-lock" --watch >/dev/null 2>&1 </dev/null
+  printf 'Adaptive lock installed (off). Turn it on with Super+Alt+A.\n'
 fi
 
 printf 'Done. Apply and validate with: hyprctl reload && hyprctl configerrors\n'

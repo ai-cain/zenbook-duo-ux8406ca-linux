@@ -1,0 +1,100 @@
+#!/bin/bash
+# Adaptive Lock: like MyASUS on Windows, lock the session when nobody is in
+# front of the laptop. The camera is used only after a period without input:
+# it grabs about one second of frames, looks for a face and discards them.
+# Nothing is saved. If the camera is busy (a video call), nobody is locked out.
+
+set -euo pipefail
+
+readonly state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/ux8406ca-linux"
+readonly enabled_file="$state_dir/adaptive-lock.enabled"
+readonly idle_seconds="${UX8406CA_ADAPTIVE_LOCK_IDLE:-30}"
+readonly camera="${UX8406CA_ADAPTIVE_LOCK_CAMERA:-/dev/video0}"
+readonly cascade="${UX8406CA_ADAPTIVE_LOCK_CASCADE:-/usr/share/opencv5/haarcascades/haarcascade_frontalface_default.xml}"
+
+log() { printf 'ux8406ca-adaptive-lock: %s\n' "$*"; }
+
+osd() {
+  if command -v omarchy-osd >/dev/null 2>&1; then
+    omarchy-osd -i $'\U000F033E' -m "$1" >/dev/null 2>&1 || true
+  elif command -v notify-send >/dev/null 2>&1; then
+    notify-send -t 1500 "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+is_enabled() { [[ -e "$enabled_file" ]]; }
+
+set_enabled() {
+  mkdir -p "$state_dir"
+  if [[ "$1" == on ]]; then
+    : >"$enabled_file"
+    osd "Adaptive lock: ON"
+  else
+    rm -f -- "$enabled_file"
+    osd "Adaptive lock: OFF"
+  fi
+}
+
+# Exit 0 when a face is seen, 1 when nobody is there, 2 when the camera
+# cannot be read (busy or missing), which callers treat as "present".
+face_present() {
+  /usr/bin/python3 -I - "$camera" "$cascade" <<'PY'
+import sys, time
+import cv2
+
+camera, cascade_path = sys.argv[1], sys.argv[2]
+detector = cv2.CascadeClassifier(cascade_path)
+if detector.empty():
+    sys.exit(2)
+capture = cv2.VideoCapture(camera, cv2.CAP_V4L2)
+if not capture.isOpened():
+    sys.exit(2)
+try:
+    deadline = time.monotonic() + 1.5
+    frames = 0
+    while time.monotonic() < deadline:
+        ok, frame = capture.read()
+        if not ok:
+            continue
+        frames += 1
+        gray = cv2.equalizeHist(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
+        if len(detector.detectMultiScale(gray, 1.1, 5, minSize=(60, 60))):
+            sys.exit(0)
+    sys.exit(1 if frames else 2)
+finally:
+    capture.release()
+PY
+}
+
+check() {
+  is_enabled || return 0
+  local result=0
+  face_present || result=$?
+  case "$result" in
+    0) log "face present, staying unlocked" ;;
+    1) log "nobody in front of the camera, locking"; omarchy-system-lock ;;
+    *) log "camera unavailable, not locking" ;;
+  esac
+}
+
+watch() {
+  command -v swayidle >/dev/null 2>&1 || { log "missing swayidle" >&2; exit 1; }
+  # Re-check while idle so a user who walks away after the first check is
+  # still locked before Omarchy's own lock timeout.
+  exec swayidle -w \
+    timeout "$idle_seconds" "$0 check" \
+    timeout "$(( idle_seconds * 3 ))" "$0 check"
+}
+
+case "${1:-status}" in
+  on|off) set_enabled "$1" ;;
+  toggle) if is_enabled; then set_enabled off; else set_enabled on; fi ;;
+  status) if is_enabled; then echo "adaptive-lock=on"; else echo "adaptive-lock=off"; fi ;;
+  check) check ;;
+  test)
+    result=0; face_present || result=$?
+    case "$result" in 0) echo "face=yes" ;; 1) echo "face=no" ;; *) echo "camera=unavailable" ;; esac
+    ;;
+  --watch) watch ;;
+  *) printf 'Usage: %s on|off|toggle|status|test|check|--watch\n' "${0##*/}" >&2; exit 2 ;;
+esac
