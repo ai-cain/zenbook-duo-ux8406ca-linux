@@ -102,8 +102,8 @@ reconnection and dock transitions still need repeat testing.
 
 ## Quick start
 
-Inspect the scripts before running them. Only `--fn-mode` requires `sudo`, for
-one narrowly scoped udev permission rule. Nothing changes `/usr/share/omarchy`.
+Inspect the scripts before running them. Only `--fn-mode` and `--battery-limit` require
+`sudo`, each for one narrowly scoped udev rule. Nothing changes `/usr/share/omarchy`.
 
 ```bash
 ./install.sh --list
@@ -111,6 +111,7 @@ one narrowly scoped udev permission rule. Nothing changes `/usr/share/omarchy`.
 ./install.sh --brightness
 ./install.sh --keyboard-dock
 ./install.sh --fn-mode
+./install.sh --battery-limit
 # or everything
 ./install.sh --all
 ```
@@ -142,6 +143,7 @@ hyprctl configerrors
 - [Keyboard dock investigation](docs/keyboard-dock.md)
 - [Function row and Fn mode](docs/function-keys.md)
 - [Detachable-keyboard backlight](docs/keyboard-backlight.md)
+- [Battery charge limit](docs/battery-limit.md)
 - [Troubleshooting and rollback](docs/troubleshooting.md)
 - [Intel VMD NVMe boot stalls](docs/login-startup-timing.md)
 - [Installer design](install/README.md)

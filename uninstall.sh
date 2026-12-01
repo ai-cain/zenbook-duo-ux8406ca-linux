@@ -10,6 +10,7 @@ layout=0
 brightness=0
 keyboard_dock=0
 fn_mode=0
+battery_limit=0
 privilege_helper="${UX8406CA_PRIVILEGE_HELPER:-sudo}"
 
 as_root() {
@@ -17,7 +18,7 @@ as_root() {
 }
 
 usage() {
-  printf 'Usage: ./uninstall.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--all]\n'
+  printf 'Usage: ./uninstall.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--battery-limit] [--all]\n'
 }
 
 while (( $# > 0 )); do
@@ -26,14 +27,15 @@ while (( $# > 0 )); do
     --brightness) brightness=1 ;;
     --keyboard-dock) keyboard_dock=1 ;;
     --fn-mode) fn_mode=1 ;;
-    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1 ;;
+    --battery-limit) battery_limit=1 ;;
+    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1; battery_limit=1 ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
   esac
   shift
 done
 
-if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode )); then usage; exit 2; fi
+if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode && ! battery_limit )); then usage; exit 2; fi
 
 restore_managed_file() {
   local destination="$1" key="$2"
@@ -232,6 +234,14 @@ if (( fn_mode )); then
   restore_managed_file "$HOME/.local/bin/ux8406ca-keyboard-backlight" ux8406ca-keyboard-backlight
   restore_managed_file "$HOME/.local/libexec/ux8406ca-fn-send" ux8406ca-fn-send
   remove_fn_udev_rule
+fi
+
+if (( battery_limit )); then
+  restore_managed_file "$HOME/.local/bin/ux8406ca-battery-limit" ux8406ca-battery-limit
+  printf 'Remove battery-limit rule and restore 100%% charging\n'
+  as_root rm -f -- /etc/udev/rules.d/71-ux8406ca-battery-limit.rules /etc/ux8406ca-battery-limit
+  as_root udevadm control --reload
+  printf '100\n' | as_root tee /sys/class/power_supply/BAT0/charge_control_end_threshold >/dev/null || true
 fi
 
 printf 'Done. Apply and validate with: hyprctl reload && hyprctl configerrors\n'

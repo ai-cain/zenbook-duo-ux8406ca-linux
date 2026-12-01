@@ -1,0 +1,6 @@
+# Reapply the saved ASUS battery charge limit (MyASUS "Battery Health
+# Charging") whenever the internal battery appears, including at boot. The
+# firmware does not keep the threshold, so it is set every time.
+# ux8406ca-battery-limit owns /etc/ux8406ca-battery-limit (60, 80 or 100);
+# without that file the protected default is 80.
+ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT0", ATTR{charge_control_end_threshold}=="?*", RUN+="/bin/sh -c 'v=$$(cat /etc/ux8406ca-battery-limit 2>/dev/null); case $$v in 60|80|100) ;; *) v=80 ;; esac; echo $$v > /sys%p/charge_control_end_threshold'"

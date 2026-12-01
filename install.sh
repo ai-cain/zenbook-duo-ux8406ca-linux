@@ -11,6 +11,7 @@ brightness=0
 keyboard_dock=0
 fn_mode=0
 rotation=0
+battery_limit=0
 privilege_helper="${UX8406CA_PRIVILEGE_HELPER:-sudo}"
 
 as_root() {
@@ -19,7 +20,7 @@ as_root() {
 
 usage() {
   cat <<'EOF'
-Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--rotation] [--all] [--list]
+Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--rotation] [--battery-limit] [--all] [--list]
 
   --layout      Install the tested vertical monitor layout
   --brightness  Install independent Omarchy brightness selection
@@ -27,6 +28,8 @@ Usage: ./install.sh [--layout] [--brightness] [--keyboard-dock] [--fn-mode] [--r
                 Toggle eDP-2 when the pogo-pin keyboard is docked or removed
   --fn-mode     Install native Fn Lock and keyboard-backlight controls
   --rotation    Rotate and arrange both panels from the accelerometer
+  --battery-limit
+                Keep the battery charge limit (default 80%) across reboots
   --all         Install all workarounds
   --list        Show available workarounds
 EOF
@@ -39,7 +42,8 @@ while (( $# > 0 )); do
     --keyboard-dock) keyboard_dock=1 ;;
     --fn-mode) fn_mode=1 ;;
     --rotation) rotation=1 ;;
-    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1; rotation=1 ;;
+    --battery-limit) battery_limit=1 ;;
+    --all) layout=1; brightness=1; keyboard_dock=1; fn_mode=1; rotation=1; battery_limit=1 ;;
     --list) usage; exit 0 ;;
     -h|--help) usage; exit 0 ;;
     *) printf 'Unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
@@ -47,7 +51,7 @@ while (( $# > 0 )); do
   shift
 done
 
-if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode && ! rotation )); then
+if (( ! layout && ! brightness && ! keyboard_dock && ! fn_mode && ! rotation && ! battery_limit )); then
   usage
   exit 2
 fi
@@ -238,6 +242,21 @@ if (( rotation )); then
   install_managed_file rotation "$repo_dir/scripts/ux8406ca-rotation"     "$HOME/.local/bin/ux8406ca-rotation" ux8406ca-rotation
   chmod 0755 "$HOME/.local/bin/ux8406ca-rotation"
   ensure_marked_autostart rotation rotation "$repo_dir/configs/omarchy/rotation-autostart.lua"
+fi
+
+if (( battery_limit )); then
+  install_managed_file battery-limit "$repo_dir/scripts/ux8406ca-battery-limit" \
+    "$HOME/.local/bin/ux8406ca-battery-limit" ux8406ca-battery-limit
+  chmod 0755 "$HOME/.local/bin/ux8406ca-battery-limit"
+  destination="/etc/udev/rules.d/71-ux8406ca-battery-limit.rules"
+  if ! cmp -s "$repo_dir/configs/udev/71-ux8406ca-battery-limit.rules" "$destination" 2>/dev/null; then
+    printf 'Install battery-limit rule: %s\n' "$destination"
+    as_root install -Dm0644 "$repo_dir/configs/udev/71-ux8406ca-battery-limit.rules" "$destination"
+    as_root udevadm control --reload
+  fi
+  [[ -r /etc/ux8406ca-battery-limit ]] || "$HOME/.local/bin/ux8406ca-battery-limit" 80
+  as_root udevadm trigger --subsystem-match=power_supply --sysname-match=BAT0 --action=add
+  "$HOME/.local/bin/ux8406ca-battery-limit" status
 fi
 
 printf 'Done. Apply and validate with: hyprctl reload && hyprctl configerrors\n'

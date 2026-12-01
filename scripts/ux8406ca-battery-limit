@@ -1,0 +1,37 @@
+#!/bin/bash
+# Set, persist and report the ASUS battery charge limit (Battery Health
+# Charging): 60 = maximum lifespan, 80 = balanced, 100 = full capacity.
+
+set -euo pipefail
+
+readonly battery="${UX8406CA_BATTERY:-/sys/class/power_supply/BAT0}"
+readonly threshold="$battery/charge_control_end_threshold"
+readonly saved="${UX8406CA_BATTERY_LIMIT_FILE:-/etc/ux8406ca-battery-limit}"
+readonly privilege_helper="${UX8406CA_PRIVILEGE_HELPER:-sudo}"
+
+usage() {
+  printf 'Usage: %s 60|80|100|status\n' "${0##*/}" >&2
+  exit 2
+}
+
+[[ -r "$threshold" ]] || {
+  printf '%s: charge limit not supported: %s\n' "${0##*/}" "$threshold" >&2
+  exit 1
+}
+
+case "${1:-status}" in
+  60|80|100)
+    printf '%s\n' "$1" | "$privilege_helper" tee "$saved" >/dev/null
+    printf '%s\n' "$1" | "$privilege_helper" tee "$threshold" >/dev/null
+    printf 'limit=%s%%\n' "$(<"$threshold")"
+    ;;
+  status)
+    printf 'limit=%s%%\n' "$(<"$threshold")"
+    if [[ -r "$saved" ]]; then
+      printf 'saved=%s\n' "$(<"$saved")"
+    else
+      printf 'saved=none (udev default 80)\n'
+    fi
+    ;;
+  *) usage ;;
+esac
