@@ -210,12 +210,14 @@ cycle_fan_profile() {
   fi
 
   case "$next" in
-    power-saver) label="Fan: Whisper (power-saver)" ;;
-    balanced) label="Fan: Standard (balanced)" ;;
-    performance) label="Fan: Performance" ;;
+    power-saver) label="Whisper" ;;
+    balanced) label="Standard" ;;
+    performance) label="Performance" ;;
   esac
   if command -v omarchy-osd >/dev/null 2>&1; then
-    omarchy-osd -m "$label" >/dev/null 2>&1 || true
+    # Without an icon the Omarchy OSD falls back to the muted-volume glyph.
+    # An unknown icon name is drawn as-is, so pass the Nerd Font fan glyph.
+    omarchy-osd -i $'\U000F0210' -m "$label" >/dev/null 2>&1 || true
   elif command -v notify-send >/dev/null 2>&1; then
     notify-send -t 1500 "$label" >/dev/null 2>&1 || true
   fi
