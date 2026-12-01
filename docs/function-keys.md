@@ -61,6 +61,11 @@ The remaining useful vendor reports are handled by the Omarchy backend:
 |---|---|---|
 | `0x7c` | F9 | Run `omarchy-audio-input-mute`, then synchronize the keyboard mic-mute LED |
 | `0x7e` | F11 | Toggle the native `omarchy.emojis` overlay |
+| `0x9d` | Fn+F | Cycle power profile `power-saver` -> `balanced` -> `performance` and show an OSD, like the ASUS fan-mode hotkey on Windows |
+
+The Fn+F profile is applied through `omarchy-powerprofiles-set`, so it is
+remembered per AC/battery state and survives the next login. Run it by hand
+with `ux8406ca-fn-mode fan-profile`.
 
 The physical key depends on Fn mode: use F9/F11 directly in `media`, or
 Fn+F9/Fn+F11 in `function`. Standard F9/F11 remain available in the opposite

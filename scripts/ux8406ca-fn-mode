@@ -187,6 +187,41 @@ toggle_emoji_picker() {
   log "toggled Omarchy emoji picker"
 }
 
+cycle_fan_profile() {
+  local current next label
+
+  command -v powerprofilesctl >/dev/null 2>&1 || {
+    log "missing powerprofilesctl" >&2
+    return 1
+  }
+  current="$(powerprofilesctl get 2>/dev/null)"
+  case "$current" in
+    power-saver) next=balanced ;;
+    balanced) next=performance ;;
+    *) next=power-saver ;;
+  esac
+
+  # Omarchy's setter applies the profile and remembers it for the current
+  # AC/battery state, so autodetect at login keeps the user's choice.
+  if command -v omarchy-powerprofiles-set >/dev/null 2>&1; then
+    omarchy-powerprofiles-set autodetect "$next" || return 1
+  else
+    powerprofilesctl set "$next" || return 1
+  fi
+
+  case "$next" in
+    power-saver) label="Fan: Whisper (power-saver)" ;;
+    balanced) label="Fan: Standard (balanced)" ;;
+    performance) label="Fan: Performance" ;;
+  esac
+  if command -v omarchy-osd >/dev/null 2>&1; then
+    omarchy-osd -m "$label" >/dev/null 2>&1 || true
+  elif command -v notify-send >/dev/null 2>&1; then
+    notify-send -t 1500 "$label" >/dev/null 2>&1 || true
+  fi
+  log "power profile: $next"
+}
+
 apply_mode() {
   local mode
   mode="$(configured_mode)"
@@ -298,6 +333,7 @@ watch_events() {
           brightness-up) adjust_display_brightness up ;;
           microphone-mute) toggle_microphone_mute ;;
           emoji) toggle_emoji_picker ;;
+          fan-profile) cycle_fan_profile ;;
           unknown*) log "unhandled ASUS key code: ${event#unknown }" ;;
         esac
       done < <("$helper" listen)
@@ -321,6 +357,7 @@ case "${1:-}" in
     if [[ "$(configured_mode)" == "media" ]]; then set_mode function; else set_mode media; fi
     ;;
   apply) apply_mode ;;
+  fan-profile) cycle_fan_profile ;;
   backlight)
     case "${2:-}" in
       0|1|2|3) set_backlight "$2" ;;
@@ -342,7 +379,7 @@ case "${1:-}" in
     ;;
   --watch) watch_events ;;
   *)
-    printf 'Usage: %s media|function|toggle|apply|status|backlight ...|--watch\n' "${0##*/}" >&2
+    printf 'Usage: %s media|function|toggle|apply|status|fan-profile|backlight ...|--watch\n' "${0##*/}" >&2
     exit 2
     ;;
 esac

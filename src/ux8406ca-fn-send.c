@@ -164,6 +164,8 @@ int main(int argc, char **argv) {
                 puts("microphone-mute");
             else if (active_command == 0x7e)
                 puts("emoji");
+            else if (active_command == 0x9d)
+                puts("fan-profile");
             else
                 printf("unknown 0x%02x\n", active_command);
             fflush(stdout);
