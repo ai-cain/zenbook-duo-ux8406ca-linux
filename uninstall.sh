@@ -210,6 +210,17 @@ remove_fn_udev_rule() {
   as_root udevadm control --reload
 }
 
+remove_boot_backlight() {
+  local rule="/etc/udev/rules.d/72-ux8406ca-keyboard-init.rules"
+  local helper="/usr/local/libexec/ux8406ca-fn-send"
+  local checksum="$manifest_dir/72-ux8406ca-keyboard-init.rules.sha256"
+  [[ -f "$checksum" ]] || { printf 'Not installed: %s\n' "$rule"; return; }
+  printf 'Remove: %s and %s\n' "$rule" "$helper"
+  as_root rm -f -- "$rule" "$helper"
+  rm -f -- "$checksum"
+  as_root udevadm control --reload
+}
+
 if (( brightness )); then
   restore_managed_file "$HOME/.local/bin/omarchy-brightness-display" omarchy-brightness-display
   remove_path_block
@@ -238,6 +249,7 @@ if (( fn_mode )); then
   restore_managed_file "$HOME/.local/bin/ux8406ca-keyboard-backlight" ux8406ca-keyboard-backlight
   restore_managed_file "$HOME/.local/libexec/ux8406ca-fn-send" ux8406ca-fn-send
   remove_fn_udev_rule
+  remove_boot_backlight
 fi
 
 if (( battery_limit )); then

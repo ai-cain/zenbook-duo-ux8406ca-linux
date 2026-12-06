@@ -1,0 +1,5 @@
+# Light the detachable keyboard's backlight (level 1) as soon as its vendor
+# control interface appears, so it is lit before anyone logs in. The user
+# session restores the saved level afterwards. The helper is started through
+# systemd-run so udev is not blocked while the keyboard finishes initializing.
+ACTION=="add", SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="0b05", ENV{ID_MODEL_ID}=="1bf2", ENV{ID_USB_INTERFACE_NUM}=="04", RUN+="/usr/bin/systemd-run --no-block --quiet --collect /usr/local/libexec/ux8406ca-fn-send backlight 1"

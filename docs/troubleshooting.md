@@ -70,8 +70,9 @@ machine. Skip this fix if that is not acceptable on a shared system, and
 re-plug the keyboard after login instead.
 
 Known limit: the listener runs inside the user session, so before login (for
-example at the disk-unlock or login screen) the Fn shortcuts, brightness keys
-and backlight stay inactive. They work as soon as you log in.
+example at the disk-unlock or login screen) the Fn shortcuts and brightness
+keys stay inactive until you log in. The backlight is the exception: see
+`docs/keyboard-backlight.md` ("Lit before login").
 
 ## Roll back
 

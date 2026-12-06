@@ -196,6 +196,21 @@ install_fn_udev_rule() {
   fi
 }
 
+install_boot_backlight() {
+  local helper_source="$state_dir/build/ux8406ca-fn-send"
+  local helper_destination="/usr/local/libexec/ux8406ca-fn-send"
+  local rule_source="$repo_dir/configs/udev/72-ux8406ca-keyboard-init.rules"
+  local rule_destination="/etc/udev/rules.d/72-ux8406ca-keyboard-init.rules"
+  local checksum="$manifest_dir/72-ux8406ca-keyboard-init.rules.sha256"
+
+  printf 'Install pre-login backlight helper: %s\n' "$helper_destination"
+  as_root install -Dm0755 "$helper_source" "$helper_destination"
+  printf 'Install pre-login backlight rule: %s\n' "$rule_destination"
+  as_root install -Dm0644 "$rule_source" "$rule_destination"
+  sha256sum "$rule_source" | awk '{print $1}' >"$checksum"
+  as_root udevadm control --reload
+}
+
 if (( layout )); then
   install_managed_file layout "$repo_dir/configs/omarchy/monitors.lua" \
     "$HOME/.config/hypr/monitors.lua" monitors.lua
@@ -241,6 +256,7 @@ if (( fn_mode )); then
   chmod 0755 "$HOME/.local/libexec/ux8406ca-fn-send" \
     "$HOME/.local/bin/ux8406ca-fn-mode" "$HOME/.local/bin/ux8406ca-keyboard-backlight"
   install_fn_udev_rule
+  install_boot_backlight
   ensure_marked_autostart fn-mode fn-mode "$repo_dir/configs/omarchy/fn-mode-autostart.lua"
   "$HOME/.local/bin/ux8406ca-fn-mode" apply
   "$HOME/.local/bin/ux8406ca-keyboard-backlight" apply

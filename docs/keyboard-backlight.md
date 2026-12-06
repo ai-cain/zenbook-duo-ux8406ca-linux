@@ -47,6 +47,24 @@ The saved level lives at
 device command is USB report `5a ba c5 c4 <level> ...`; over Bluetooth, hidapi
 translates the same HID report to the GATT payload `ba c5 c4 <level>`.
 
+## Lit before login
+
+The user-session listener cannot run before login, so a udev rule
+(`configs/udev/72-ux8406ca-keyboard-init.rules`) lights the backlight at level 1
+as soon as the keyboard's vendor control interface appears, running as root
+through `systemd-run`. The installer copies the helper to
+`/usr/local/libexec/ux8406ca-fn-send` for this, because udev cannot depend on a
+file in a home directory. After login the listener restores the saved level.
+
+Replay the event to test it without rebooting:
+
+```bash
+ux8406ca-keyboard-backlight 0
+sudo udevadm trigger --action=add --subsystem-match=hidraw
+```
+
+Fn shortcuts and brightness keys still need the user session.
+
 How to revert:
 
 ```bash
