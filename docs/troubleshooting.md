@@ -33,6 +33,46 @@ command. Also verify that both real devices still exist under
 Do not use `asus_screenpad` merely because it exists. Validate values and
 physical effect before mapping any backlight.
 
+## Keyboard Fn, brightness and backlight do nothing until it is re-plugged
+
+Symptom: after boot the detachable keyboard's Fn shortcuts, brightness keys and
+backlight do not work, but they start working after detaching and re-attaching
+the keyboard.
+
+Cause: the keyboard is enumerated before the graphical session starts. The
+vendor-control HID node (USB interface 04) is then owned by `root:input`, and
+the per-session `uaccess` ACL is not applied to it. A user who is not in the
+`input` group cannot open it, so the listener cannot read the Fn reports or
+send backlight and mode commands. Re-plugging works because the node is created
+again while the session is active.
+
+Check:
+
+```bash
+for n in /dev/hidraw*; do
+  udevadm info -q property -n "$n" | grep -q 'ID_MODEL_ID=1bf2' || continue
+  udevadm info -q property -n "$n" | grep -q 'ID_USB_INTERFACE_NUM=04' || continue
+  ls -l "$n"; getfacl -p "$n"
+done
+id -nG
+```
+
+Fix: add your user to the `input` group, then log out and back in (or reboot).
+The udev rule shipped in `configs/udev/70-ux8406ca-fn-mode.rules` already grants
+this group access to that single interface.
+
+```bash
+sudo usermod -aG input "$USER"
+```
+
+Trade-off: `input` also grants read access to other input devices on the
+machine. Skip this fix if that is not acceptable on a shared system, and
+re-plug the keyboard after login instead.
+
+Known limit: the listener runs inside the user session, so before login (for
+example at the disk-unlock or login screen) the Fn shortcuts, brightness keys
+and backlight stay inactive. They work as soon as you log in.
+
 ## Roll back
 
 ```bash
