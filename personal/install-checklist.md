@@ -275,7 +275,10 @@ omarchy plugin list --json
 
 ## Paso 9: Agente de IA (Gentle Shell)
 
-- [x] gentle-ai 4.6.0 instalado (`~/go/bin`, enlazado en `~/.local/bin`)
+- [x] gentle-ai 5.2.0 instalado (`~/go/bin`, enlazado en `~/.local/bin`)
+- [x] Agentes configurados: `cd ~ && gentle-ai install --agents claude-code,codex,antigravity,opencode --scope global`
+- [x] Actualizar después: `gentle-ai upgrade` (binario) y luego `gentle-ai sync` (configs de los agentes)
+- [x] gentle-ai no escribe sobre symlinks: `CLAUDE.md`, `AGENTS.md` de Codex, OpenCode y Gemini son archivos reales (no enlazar a `~/.agents/AGENTS.md`)
 - [x] Gentle Shell 4.9.0 instalado (trae su propio Pi, gentle-ai y Engram en `~/.gentle-shell`)
 - [ ] Iniciar sesión con un proveedor de modelos: dentro de Gentle Shell, `/login`
 - [ ] Elegir el modelo con `/model` y, opcionalmente, la lista de respaldo con `/gentle:profiles`
