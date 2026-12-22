@@ -74,6 +74,36 @@ example at the disk-unlock or login screen) the Fn shortcuts and brightness
 keys stay inactive until you log in. The backlight is the exception: see
 `docs/keyboard-backlight.md` ("Lit before login").
 
+## Panel glitches that screenshots do not show
+
+Symptom: visual corruption appears on a built-in panel, but a screenshot of the
+same moment looks correct. The compositor output is fine, so the fault is
+between the display engine and the panel.
+
+Likely cause: Panel Self Refresh (PSR) on `i915`. Observed on kernel
+`7.3.10-4-omarchy` with PSR2 on `eDP-1` and PSR1 on `eDP-2`; the glitch stopped
+after disabling PSR at runtime. This is a short observation, not a confirmed
+driver bug.
+
+Test without rebooting (reverts on reboot):
+
+```bash
+sudo sh -c 'echo 1 > /sys/kernel/debug/dri/0000:00:02.0/i915_edp_psr_debug'
+```
+
+Make it permanent with Limine:
+
+```bash
+echo 'KERNEL_CMDLINE[default]+=" i915.enable_psr=0"' |
+  sudo tee /etc/limine-entry-tool.d/ux8406ca-psr.conf
+sudo limine-mkinitcpio
+```
+
+After rebooting, `grep -o 'i915.enable_psr=0' /proc/cmdline` must print the
+option. Trade-off: the panels may use slightly more power. To undo it, delete
+`/etc/limine-entry-tool.d/ux8406ca-psr.conf`, run `sudo limine-mkinitcpio` again
+and reboot.
+
 ## Roll back
 
 ```bash
